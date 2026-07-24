@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="https://unpkg.com/obniz/obniz.js"></script>
+    <title>ASCII Light Signal Sender</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --text: #172033;
+        --muted: #64748b;
+        --border: #d7dde8;
+        --primary: #1267d8;
+        --primary-dark: #0f55b3;
+        --danger: #c4362e;
+        --success: #087443;
+        --off: #141923;
+        --on: #ffffff;
+        --connected-led: #ef2d2d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        line-height: 1.5;
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 40px;
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: clamp(26px, 4vw, 38px);
+        letter-spacing: 0;
+      }
+
+      .lead {
+        margin: 0 0 20px;
+        color: var(--muted);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+        gap: 16px;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 18px;
+      }
+
+      .stack {
+        display: grid;
+        gap: 16px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      label {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      input,
+      textarea,
+      select,
+      button {
+        font: inherit;
+      }
+
+      input,
+      textarea,
+      select {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: #fff;
+        color: var(--text);
+      }
+
+      textarea {
+        min-height: 124px;
+        resize: vertical;
+      }
+
+      input[type="range"] {
+        padding: 0;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 6px;
+        padding: 10px 14px;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--primary-dark);
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      button.secondary {
+        background: #e7edf6;
+        color: var(--text);
+      }
+
+      button.secondary:hover {
+        background: #d9e2ef;
+      }
+
+      button.danger {
+        background: var(--danger);
+      }
+
+      .status {
+        min-height: 28px;
+        margin: 0;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .status.connected {
+        color: var(--success);
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      .hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .meter {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .bit-preview,
+      .log {
+        min-height: 128px;
+        max-height: 320px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #111827;
+        color: #dbeafe;
+        border-radius: 6px;
+        padding: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 14px;
+      }
+
+      .log {
+        min-height: 180px;
+      }
+
+      .image-tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 14px;
+        align-items: start;
+      }
+
+      .image-preview {
+        width: 144px;
+        height: 144px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #fff;
+        image-rendering: pixelated;
+      }
+
+      .visualizer {
+        display: grid;
+        gap: 14px;
+        justify-items: center;
+        padding: 12px 0;
+      }
+
+      .led {
+        width: min(180px, 52vw);
+        aspect-ratio: 1;
+        border: 10px solid #263244;
+        border-radius: 50%;
+        background: var(--off);
+        box-shadow: inset 0 0 30px rgba(255, 255, 255, 0.04),
+          0 12px 28px rgba(15, 23, 42, 0.22);
+        transition: background 80ms linear, box-shadow 80ms linear;
+      }
+
+      .led.on {
+        background: var(--on);
+        box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.95),
+          0 0 36px rgba(255, 255, 255, 0.92),
+          0 18px 34px rgba(15, 23, 42, 0.16);
+      }
+
+      .led.connected {
+        background: var(--connected-led);
+        box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.3),
+          0 0 36px rgba(239, 45, 45, 0.75),
+          0 18px 34px rgba(15, 23, 42, 0.16);
+      }
+
+      .bit-readout {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+      }
+
+      .stat {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        background: #f8fafc;
+        min-width: 0;
+      }
+
+      .stat span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .stat strong {
+        display: block;
+        overflow-wrap: anywhere;
+        font-size: 22px;
+        line-height: 1.2;
+      }
+
+      #obniz-debug {
+        margin-top: 12px;
+      }
+
+      @media (max-width: 820px) {
+        .layout,
+        .grid,
+        .image-tools,
+        .bit-readout {
+          grid-template-columns: 1fr;
+        }
+
+        .image-preview {
+          width: 100%;
+          max-width: 220px;
+          height: auto;
+          aspect-ratio: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ASCII 光信号送信システム</h1>
+      <p class="lead">
+        入力テキストや16×16画像を2進数へ変換し、同期信号付きでNeoPixelから送信します。
+      </p>
+
+      <div class="layout">
+        <section class="panel stack">
+          <p id="status" class="status">未接続</p>
+
+          <div class="grid">
+            <div class="field">
+              <label for="obnizId">obniz ID</label>
+              <input id="obnizId" type="text" placeholder="例: 1234-5678" />
+            </div>
+
+            <div class="field">
+              <label for="devicePreset">配線プリセット</label>
+              <select id="devicePreset">
+                <option value="obniz">obniz Board: GND 0 / VCC 1 / DIN 2</option>
+                <option value="m5atom">M5 Atom Lite: DIN 26</option>
+                <option value="custom">手動指定: DINのみ</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="dinPin">NeoPixel DINピン</label>
+              <input id="dinPin" type="number" min="0" max="40" value="2" />
+            </div>
+
+            <div class="field">
+              <label for="ledCount">NeoPixel LED数</label>
+              <input id="ledCount" type="number" min="1" max="120" value="15" />
+            </div>
+
+            <div class="field">
+              <label for="brightness">明るさ</label>
+              <input
+                id="brightness"
+                type="range"
+                min="20"
+                max="255"
+                value="120"
+              />
+            </div>
+
+            <div class="field">
+              <label for="bitMs">送信速度: <span id="bitMsValue">1000</span>ms/ビット</label>
+              <div class="meter">
+                <span>50</span>
+                <input id="bitMs" type="range" min="50" max="1000" value="1000" />
+                <span>1000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="message">送信テキスト（ASCII）</label>
+            <textarea id="message">HELLO</textarea>
+            <p id="asciiWarning" class="hint">
+              ASCII範囲外の文字は送信対象から除外します。
+            </p>
+          </div>
+
+          <div class="grid">
+            <div class="field">
+              <label for="sendMode">送信モード</label>
+              <select id="sendMode">
+                <option value="text">ASCIIテキスト</option>
+                <option value="image">16×16白黒画像</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="threshold">画像しきい値: <span id="thresholdValue">128</span></label>
+              <input id="threshold" type="range" min="0" max="255" value="128" />
+            </div>
+          </div>
+
+          <p class="hint">
+            送信時は先頭に同期ビット列 1010101010101010 と開始マーカー 11110000 を付加します。
+            <a href="./zyusin.html">受信側ページ</a>
+          </p>
+
+          <div id="imagePanel" class="field hidden">
+            <label for="imageInput">画像ファイル</label>
+            <div class="image-tools">
+              <input id="imageInput" type="file" accept="image/*" />
+              <canvas
+                id="imagePreview"
+                class="image-preview"
+                width="16"
+                height="16"
+                aria-label="16×16 binary image preview"
+              ></canvas>
+            </div>
+            <p class="hint">
+              16×16へ縮小し、白=1、黒=0として256bitを連続送信します。
+            </p>
+          </div>
+
+          <div class="actions">
+            <button id="connectButton">接続</button>
+            <button id="testButton" class="secondary" disabled>テスト点灯</button>
+            <button id="sendButton" disabled>送信</button>
+            <button id="stopButton" class="danger" disabled>停止</button>
+            <button id="clearLogButton" class="secondary">ログ消去</button>
+          </div>
+
+          <div id="obniz-debug"></div>
+        </section>
+
+        <aside class="stack">
+          <section class="panel">
+            <div class="visualizer">
+              <div id="ledVisualizer" class="led" aria-label="LED visualizer"></div>
+              <div class="bit-readout">
+                <div class="stat">
+                  <span>現在のビット</span>
+                  <strong id="currentBit">-</strong>
+                </div>
+                <div class="stat">
+                  <span>現在の文字</span>
+                  <strong id="currentChar">-</strong>
+                </div>
+                <div class="stat">
+                  <span>進捗</span>
+                  <strong id="progress">0/0</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel field">
+            <label for="binaryPreview">2進数プレビュー</label>
+            <div id="binaryPreview" class="bit-preview" aria-live="polite"></div>
+          </section>
+
+          <section class="panel field">
+            <label for="sendLog">送信ログ</label>
+            <div id="sendLog" class="log" aria-live="polite"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const statusEl = document.querySelector("#status");
+      const obnizIdEl = document.querySelector("#obnizId");
+      const devicePresetEl = document.querySelector("#devicePreset");
+      const dinPinEl = document.querySelector("#dinPin");
+      const ledCountEl = document.querySelector("#ledCount");
+      const brightnessEl = document.querySelector("#brightness");
+      const bitMsEl = document.querySelector("#bitMs");
+      const bitMsValueEl = document.querySelector("#bitMsValue");
+      const messageEl = document.querySelector("#message");
+      const asciiWarningEl = document.querySelector("#asciiWarning");
+      const sendModeEl = document.querySelector("#sendMode");
+      const thresholdEl = document.querySelector("#threshold");
+      const thresholdValueEl = document.querySelector("#thresholdValue");
+      const imagePanelEl = document.querySelector("#imagePanel");
+      const imageInputEl = document.querySelector("#imageInput");
+      const imagePreviewEl = document.querySelector("#imagePreview");
+      const binaryPreviewEl = document.querySelector("#binaryPreview");
+      const ledVisualizerEl = document.querySelector("#ledVisualizer");
+      const currentBitEl = document.querySelector("#currentBit");
+      const currentCharEl = document.querySelector("#currentChar");
+      const progressEl = document.querySelector("#progress");
+      const sendLogEl = document.querySelector("#sendLog");
+      const connectButton = document.querySelector("#connectButton");
+      const testButton = document.querySelector("#testButton");
+      const sendButton = document.querySelector("#sendButton");
+      const stopButton = document.querySelector("#stopButton");
+      const clearLogButton = document.querySelector("#clearLogButton");
+
+      let obniz = null;
+      let neopixel = null;
+      let isConnected = false;
+      let isSending = false;
+      let stopRequested = false;
+      let loadedImage = null;
+      let imageBits = "";
+      const PREAMBLE_BITS = "1010101010101010";
+      const START_MARKER_BITS = "11110000";
+      const SEND_MARGIN_MS = 5000;
+      const TEXT_LENGTH_HEADER_REPEATS = 3;
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function waitUnlessStopped(ms) {
+        const stepMs = 100;
+        let elapsed = 0;
+
+        while (elapsed < ms) {
+          if (stopRequested) return false;
+
+          const delay = Math.min(stepMs, ms - elapsed);
+          await sleep(delay);
+          elapsed += delay;
+        }
+
+        return !stopRequested;
+      }
+
+      function setStatus(message, type = "") {
+        statusEl.textContent = message;
+        statusEl.className = `status ${type}`.trim();
+      }
+
+      function getBitMs() {
+        return clamp(Number(bitMsEl.value) || 400, 50, 1000);
+      }
+
+      function getLedCount() {
+        return clamp(Number(ledCountEl.value) || 1, 1, 120);
+      }
+
+      function getBrightness() {
+        return clamp(Number(brightnessEl.value) || 120, 20, 255);
+      }
+
+      function getDinPin() {
+        return clamp(Number(dinPinEl.value) || 2, 0, 40);
+      }
+
+      function toAsciiItems(text) {
+        const items = [];
+        const skipped = [];
+
+        Array.from(text).forEach((char) => {
+          const code = char.charCodeAt(0);
+
+          if (code > 0x7f) {
+            skipped.push(char);
+            return;
+          }
+
+          items.push({
+            char,
+            code,
+            binary: code.toString(2).padStart(8, "0")
+          });
+        });
+
+        return { items, skipped };
+      }
+
+      function formatChar(char) {
+        if (char === " ") return "SPACE";
+        if (char === "\n") return "LF";
+        if (char === "\t") return "TAB";
+        return char;
+      }
+
+      function updatePreview() {
+        imagePanelEl.classList.toggle("hidden", sendModeEl.value !== "image");
+
+        if (sendModeEl.value === "image") {
+          updateImagePreview();
+          return;
+        }
+
+        const { items, skipped } = toAsciiItems(messageEl.value);
+        const lengthBits = items.length.toString(2).padStart(8, "0");
+
+        binaryPreviewEl.textContent =
+          items.length > 0
+            ? [
+                `LEN  ${items.length}文字  ${Array.from(
+                  { length: TEXT_LENGTH_HEADER_REPEATS },
+                  () => lengthBits
+                ).join(" ")}`,
+                ...items.map(
+                  (item) =>
+                    `${formatChar(item.char)}  ASCII ${item.code
+                      .toString()
+                      .padStart(3, " ")}  ${item.binary}`
+                )
+              ].join("\n")
+            : "送信できるASCII文字がありません";
+
+        asciiWarningEl.textContent =
+          skipped.length > 0
+            ? `ASCII範囲外の文字を除外します: ${skipped.join(" ")}`
+            : "ASCII範囲外の文字は送信対象から除外します。";
+
+        progressEl.textContent =
+          items.length > 0
+            ? `0/${items.length * 8 + 8 * TEXT_LENGTH_HEADER_REPEATS}`
+            : "0/0";
+      }
+
+      function getAsciiFrames() {
+        const { items } = toAsciiItems(messageEl.value);
+        if (items.length === 0) return [];
+
+        const lengthBits = items.length.toString(2).padStart(8, "0");
+
+        return [
+          {
+            label: "LEN",
+            binary: Array.from(
+              { length: TEXT_LENGTH_HEADER_REPEATS },
+              () => lengthBits
+            ).join(""),
+            gapUnits: 0,
+            log: false
+          },
+          ...items.map((item) => ({
+            label: formatChar(item.char),
+            binary: item.binary,
+            gapUnits: 0
+          }))
+        ];
+      }
+
+      function getImageFrames() {
+        if (!imageBits) return [];
+
+        const frames = [];
+        for (let row = 0; row < 16; row++) {
+          frames.push({
+            label: `ROW ${String(row + 1).padStart(2, "0")}`,
+            binary: imageBits.slice(row * 16, row * 16 + 16),
+            gapUnits: 0
+          });
+        }
+
+        return frames;
+      }
+
+      function getSyncFrames() {
+        return [
+          {
+            label: "SYNC",
+            binary: PREAMBLE_BITS,
+            gapUnits: 0,
+            log: false
+          },
+          {
+            label: "START",
+            binary: START_MARKER_BITS,
+            gapUnits: 0,
+            log: false
+          }
+        ];
+      }
+
+      function drawEmptyImagePreview() {
+        const ctx = imagePreviewEl.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 16, 16);
+      }
+
+      function updateImagePreview() {
+        thresholdValueEl.textContent = thresholdEl.value;
+
+        if (sendModeEl.value !== "image") {
+          return;
+        }
+
+        if (!loadedImage) {
+          imageBits = "";
+          drawEmptyImagePreview();
+          binaryPreviewEl.textContent = "画像を選択してください";
+          progressEl.textContent = "0/256";
+          return;
+        }
+
+        const threshold = Number(thresholdEl.value);
+        const sourceCanvas = document.createElement("canvas");
+        sourceCanvas.width = 16;
+        sourceCanvas.height = 16;
+        const sourceCtx = sourceCanvas.getContext("2d", {
+          willReadFrequently: true
+        });
+
+        sourceCtx.drawImage(loadedImage, 0, 0, 16, 16);
+        const imageData = sourceCtx.getImageData(0, 0, 16, 16);
+        const previewCtx = imagePreviewEl.getContext("2d");
+        const previewImage = previewCtx.createImageData(16, 16);
+        let bits = "";
+
+        for (let i = 0; i < imageData.data.length; i += 4) {
+          const r = imageData.data[i];
+          const g = imageData.data[i + 1];
+          const b = imageData.data[i + 2];
+          const alpha = imageData.data[i + 3] / 255;
+          const luminance =
+            (0.299 * r + 0.587 * g + 0.114 * b) * alpha +
+            255 * (1 - alpha);
+          const bit = luminance >= threshold ? "1" : "0";
+          const color = bit === "1" ? 255 : 0;
+
+          bits += bit;
+          previewImage.data[i] = color;
+          previewImage.data[i + 1] = color;
+          previewImage.data[i + 2] = color;
+          previewImage.data[i + 3] = 255;
+        }
+
+        imageBits = bits;
+        previewCtx.putImageData(previewImage, 0, 0);
+
+        binaryPreviewEl.textContent = getImageFrames()
+          .map((frame) => `${frame.label}  ${frame.binary}`)
+          .join("\n");
+        progressEl.textContent = "0/256";
+      }
+
+      function loadImageFile(file) {
+        if (!file) {
+          loadedImage = null;
+          updateImagePreview();
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function () {
+          const image = new Image();
+
+          image.onload = function () {
+            loadedImage = image;
+            updateImagePreview();
+          };
+
+          image.onerror = function () {
+            loadedImage = null;
+            setStatus("画像を読み込めませんでした", "error");
+            updateImagePreview();
+          };
+
+          image.src = reader.result;
+        };
+
+        reader.readAsDataURL(file);
+      }
+
+      function getNeoPixelWiring() {
+        if (devicePresetEl.value === "obniz") {
+          return { gnd: 0, vcc: 1, din: getDinPin() };
+        }
+
+        return { din: getDinPin() };
+      }
+
+      function updatePreset() {
+        if (devicePresetEl.value === "obniz") {
+          dinPinEl.value = "2";
+        } else if (devicePresetEl.value === "m5atom") {
+          dinPinEl.value = "26";
+        }
+      }
+
+      function setVisualizer(bit) {
+        currentBitEl.textContent = bit === null ? "-" : bit;
+        ledVisualizerEl.classList.toggle("on", bit === "1");
+        ledVisualizerEl.classList.remove("connected");
+      }
+
+      function setConnectedVisualizer() {
+        currentBitEl.textContent = "-";
+        ledVisualizerEl.classList.remove("on");
+        ledVisualizerEl.classList.add("connected");
+      }
+
+      function ledOn() {
+        if (!neopixel) return;
+
+        const brightness = getBrightness();
+        const color = [brightness, brightness, brightness];
+        neopixel.rgbs(Array.from({ length: getLedCount() }, () => color));
+        setVisualizer("1");
+      }
+
+      function ledConnected() {
+        if (!neopixel) return;
+
+        const brightness = getBrightness();
+        const color = [brightness, 0, 0];
+        neopixel.rgbs(Array.from({ length: getLedCount() }, () => color));
+        setConnectedVisualizer();
+      }
+
+      function ledOff(bit = "0") {
+        if (neopixel) {
+          neopixel.rgbs(Array.from({ length: getLedCount() }, () => [0, 0, 0]));
+        }
+
+        setVisualizer(bit);
+      }
+
+      function appendLog(message) {
+        const time = new Date().toLocaleTimeString();
+        sendLogEl.textContent = `[${time}] ${message}\n${sendLogEl.textContent}`;
+      }
+
+      function setControlsForConnection(connected) {
+        testButton.disabled = !connected || isSending;
+        sendButton.disabled = !connected || isSending;
+      }
+
+      async function connectObniz() {
+        const id = obnizIdEl.value.trim();
+
+        if (!id) {
+          setStatus("obniz IDを入力してください", "error");
+          return;
+        }
+
+        setStatus("接続中...");
+        connectButton.disabled = true;
+        setControlsForConnection(false);
+
+        if (obniz) {
+          try {
+            obniz.close();
+          } catch (error) {
+            console.warn(error);
+          }
+        }
+
+        obniz = new Obniz(id);
+
+        obniz.onconnect = async function () {
+          try {
+            try {
+              neopixel = obniz.wired("WS2812B", getNeoPixelWiring());
+            } catch (error) {
+              neopixel = obniz.wired("WS2812", getNeoPixelWiring());
+            }
+
+            isConnected = true;
+            connectButton.disabled = false;
+            setControlsForConnection(true);
+            ledConnected();
+            setStatus("接続済み", "connected");
+            appendLog("obnizに接続しました");
+          } catch (error) {
+            console.error(error);
+            isConnected = false;
+            neopixel = null;
+            connectButton.disabled = false;
+            setControlsForConnection(false);
+            setStatus(`接続エラー: ${error.message || error}`, "error");
+          }
+        };
+
+        obniz.onclose = function () {
+          isConnected = false;
+          neopixel = null;
+          connectButton.disabled = false;
+          stopButton.disabled = true;
+          setControlsForConnection(false);
+          setVisualizer(null);
+          setStatus("切断されました");
+        };
+      }
+
+      async function testLed() {
+        if (!isConnected || !neopixel || isSending) return;
+
+        setStatus("テスト点灯中...");
+        testButton.disabled = true;
+        ledOn();
+        await sleep(600);
+        ledConnected();
+        testButton.disabled = false;
+        setStatus("接続済み", "connected");
+      }
+
+      async function sendFrames(frames, options) {
+        if (!isConnected || !neopixel || isSending) return;
+
+        if (frames.length === 0) {
+          setStatus(options.emptyMessage, "error");
+          updatePreview();
+          return;
+        }
+
+        updatePreview();
+        isSending = true;
+        stopRequested = false;
+        sendButton.disabled = true;
+        testButton.disabled = true;
+        stopButton.disabled = false;
+        setStatus("送信中...");
+
+        const unit = getBitMs();
+        let sentBits = 0;
+        const sendFramesWithSync = [...getSyncFrames(), ...frames];
+        const totalBits = sendFramesWithSync.reduce(
+          (sum, frame) => sum + frame.binary.length,
+          0
+        );
+        const dataFrameCount = frames.filter((frame) => frame.log !== false)
+          .length;
+
+        appendLog(
+          `${options.startLabel}: ${dataFrameCount}${options.unitLabel} / 送信データ${totalBits - 24}ビット + 同期24ビット`
+        );
+
+        setStatus("5秒後に送信します...");
+        ledOff(null);
+        await waitUnlessStopped(SEND_MARGIN_MS);
+
+        for (const frame of sendFramesWithSync) {
+          if (stopRequested) break;
+
+          currentCharEl.textContent = frame.label;
+
+          for (const bit of frame.binary) {
+            if (stopRequested) break;
+
+            if (bit === "1") {
+              ledOn();
+            } else {
+              ledOff("0");
+            }
+
+            sentBits += 1;
+            progressEl.textContent = `${sentBits}/${totalBits}`;
+            await sleep(unit);
+          }
+
+          ledOff(null);
+          if (frame.log !== false) {
+            appendLog(`${frame.label} -> ${frame.binary}`);
+          }
+
+          if (!stopRequested && frame.gapUnits > 0) {
+            await sleep(unit * frame.gapUnits);
+          }
+        }
+
+        if (!stopRequested) {
+          setStatus("送信後5秒待機中...");
+          ledOff(null);
+          await waitUnlessStopped(SEND_MARGIN_MS);
+        }
+
+        if (isConnected) {
+          ledConnected();
+        } else {
+          ledOff(null);
+        }
+        currentCharEl.textContent = "-";
+        isSending = false;
+        stopButton.disabled = true;
+        setControlsForConnection(isConnected);
+
+        if (stopRequested) {
+          setStatus("停止しました");
+          appendLog("送信を停止しました");
+        } else {
+          setStatus("送信完了", "connected");
+          appendLog("送信完了");
+        }
+      }
+
+      function sendCurrentMode() {
+        if (sendModeEl.value === "image") {
+          sendFrames(getImageFrames(), {
+            emptyMessage: "送信する画像を選択してください",
+            startLabel: "画像送信開始",
+            unitLabel: "行"
+          });
+          return;
+        }
+
+        sendFrames(getAsciiFrames(), {
+          emptyMessage: "送信できるASCII文字がありません",
+          startLabel: "ASCII送信開始",
+          unitLabel: "文字"
+        });
+      }
+
+      bitMsEl.addEventListener("input", function () {
+        bitMsValueEl.textContent = getBitMs();
+      });
+
+      messageEl.addEventListener("input", updatePreview);
+      ledCountEl.addEventListener("input", updatePreview);
+      sendModeEl.addEventListener("change", updatePreview);
+      thresholdEl.addEventListener("input", updateImagePreview);
+      imageInputEl.addEventListener("change", function () {
+        loadImageFile(imageInputEl.files[0]);
+      });
+      devicePresetEl.addEventListener("change", updatePreset);
+      connectButton.addEventListener("click", connectObniz);
+      testButton.addEventListener("click", testLed);
+      sendButton.addEventListener("click", sendCurrentMode);
+      stopButton.addEventListener("click", function () {
+        stopRequested = true;
+        ledOff(null);
+      });
+      clearLogButton.addEventListener("click", function () {
+        sendLogEl.textContent = "";
+      });
+
+      bitMsValueEl.textContent = getBitMs();
+      thresholdValueEl.textContent = thresholdEl.value;
+      drawEmptyImagePreview();
+      updatePreview();
+    </script>
+  </body>
+</html>

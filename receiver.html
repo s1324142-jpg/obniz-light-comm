@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Light Signal Receiver</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --text: #172033;
+        --muted: #64748b;
+        --border: #d7dde8;
+        --primary: #1267d8;
+        --primary-dark: #0f55b3;
+        --danger: #c4362e;
+        --success: #087443;
+        --dark: #111827;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        line-height: 1.5;
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 40px;
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: clamp(26px, 4vw, 38px);
+        letter-spacing: 0;
+      }
+
+      .lead {
+        margin: 0 0 20px;
+        color: var(--muted);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+        gap: 16px;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 18px;
+      }
+
+      .stack {
+        display: grid;
+        gap: 16px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+
+      label {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: #fff;
+        color: var(--text);
+      }
+
+      input[type="range"] {
+        padding: 0;
+      }
+
+      button {
+        border: 0;
+        border-radius: 6px;
+        padding: 10px 14px;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--primary-dark);
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      button.secondary {
+        background: #e7edf6;
+        color: var(--text);
+      }
+
+      button.secondary:hover {
+        background: #d9e2ef;
+      }
+
+      button.danger {
+        background: var(--danger);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .status {
+        min-height: 28px;
+        margin: 0;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .status.connected {
+        color: var(--success);
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      .hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .camera {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #0b1020;
+        aspect-ratio: 4 / 3;
+      }
+
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .target {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: min(220px, 72%);
+        height: 72px;
+        border: 3px solid #ffffff;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.18);
+        pointer-events: none;
+      }
+
+      .target::before,
+      .target::after {
+        content: "";
+        position: absolute;
+        background: #ffffff;
+      }
+
+      .target::before {
+        left: 50%;
+        top: -14px;
+        width: 2px;
+        height: calc(100% + 28px);
+      }
+
+      .target::after {
+        left: -14px;
+        top: 50%;
+        width: calc(100% + 28px);
+        height: 2px;
+      }
+
+      .meter {
+        height: 18px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: #e7edf6;
+      }
+
+      .meter-fill {
+        width: 0%;
+        height: 100%;
+        background: var(--success);
+        transition: width 80ms linear;
+      }
+
+      .readout {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .stat {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        background: #f8fafc;
+        min-width: 0;
+      }
+
+      .stat span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .stat strong {
+        display: block;
+        overflow-wrap: anywhere;
+        font-size: 22px;
+        line-height: 1.2;
+      }
+
+      .preview,
+      .log {
+        min-height: 130px;
+        max-height: 320px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: var(--dark);
+        color: #dbeafe;
+        border-radius: 6px;
+        padding: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 14px;
+      }
+
+      .image-preview {
+        width: min(260px, 100%);
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #fff;
+        image-rendering: pixelated;
+      }
+
+      canvas.capture {
+        display: none;
+      }
+
+      @media (max-width: 820px) {
+        .layout,
+        .grid,
+        .readout {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>光信号受信システム</h1>
+      <p class="lead">
+        スマホカメラでNeoPixelの点滅を読み取り、同期ビット列を検出して復号します。
+        <a href="./index.html">送信側ページ</a>
+      </p>
+
+      <div class="layout">
+        <section class="panel stack">
+          <p id="status" class="status">カメラ未起動</p>
+
+          <div class="camera">
+            <video id="video" playsinline muted></video>
+            <div class="target" aria-label="読み取り範囲"></div>
+          </div>
+          <canvas id="captureCanvas" class="capture" width="320" height="240"></canvas>
+
+          <div class="grid">
+            <div class="field">
+              <label for="receiveMode">受信モード</label>
+              <select id="receiveMode">
+                <option value="text">ASCIIテキスト</option>
+                <option value="image">16×16白黒画像</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="expectedChars">ASCII文字数</label>
+              <input id="expectedChars" type="number" min="1" max="200" value="5" />
+            </div>
+
+            <div class="field">
+              <label for="bitMs">受信速度: <span id="bitMsValue">1000</span>ms/ビット</label>
+              <input id="bitMs" type="range" min="50" max="1000" value="1000" />
+            </div>
+
+            <div class="field">
+              <label for="threshold">明るさしきい値: <span id="thresholdValue">128</span></label>
+              <input id="threshold" type="range" min="0" max="255" value="128" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>現在の明るさ</label>
+            <div class="meter">
+              <div id="brightnessFill" class="meter-fill"></div>
+            </div>
+            <p class="hint">
+              先に受信開始し、送信側の5秒消灯後に出る最初の点灯を開始合図として読み取ります。
+            </p>
+          </div>
+
+          <div class="actions">
+            <button id="cameraButton">カメラ開始</button>
+            <button id="receiveButton" disabled>受信開始</button>
+            <button id="stopButton" class="danger" disabled>停止</button>
+            <button id="clearButton" class="secondary">クリア</button>
+          </div>
+        </section>
+
+        <aside class="stack">
+          <section class="panel">
+            <div class="readout">
+              <div class="stat">
+                <span>現在のビット</span>
+                <strong id="currentBit">-</strong>
+              </div>
+              <div class="stat">
+                <span>状態</span>
+                <strong id="receiveState">待機</strong>
+              </div>
+              <div class="stat">
+                <span>本文進捗</span>
+                <strong id="progress">0/0</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel field">
+            <label for="decodedText">復号結果</label>
+            <div id="decodedText" class="preview" aria-live="polite"></div>
+          </section>
+
+          <section class="panel field">
+            <label for="imageCanvas">画像復元</label>
+            <canvas
+              id="imageCanvas"
+              class="image-preview"
+              width="16"
+              height="16"
+            ></canvas>
+          </section>
+
+          <section class="panel field">
+            <label for="bitLog">受信ビットログ</label>
+            <div id="bitLog" class="log" aria-live="polite"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      const PREAMBLE_BITS = "1010101010101010";
+      const START_MARKER_BITS = "11110000";
+      const SYNC_PATTERN = PREAMBLE_BITS + START_MARKER_BITS;
+      const BRIGHT_PIXEL_RATIO = 0.12;
+      const TEXT_LENGTH_HEADER_REPEATS = 3;
+      const TEXT_LENGTH_HEADER_BITS = 8 * TEXT_LENGTH_HEADER_REPEATS;
+      const TEXT_ALIGNMENT_SLACK_BITS = 7;
+      const CAPTURE_INTERVAL_MS = 20;
+      const MIN_SYNC_MATCH_BITS = 20;
+      const MIN_EDGE_SYNC_MATCH_BITS = 22;
+
+      const statusEl = document.querySelector("#status");
+      const videoEl = document.querySelector("#video");
+      const captureCanvasEl = document.querySelector("#captureCanvas");
+      const receiveModeEl = document.querySelector("#receiveMode");
+      const expectedCharsEl = document.querySelector("#expectedChars");
+      const bitMsEl = document.querySelector("#bitMs");
+      const bitMsValueEl = document.querySelector("#bitMsValue");
+      const thresholdEl = document.querySelector("#threshold");
+      const thresholdValueEl = document.querySelector("#thresholdValue");
+      const brightnessFillEl = document.querySelector("#brightnessFill");
+      const cameraButton = document.querySelector("#cameraButton");
+      const receiveButton = document.querySelector("#receiveButton");
+      const stopButton = document.querySelector("#stopButton");
+      const clearButton = document.querySelector("#clearButton");
+      const currentBitEl = document.querySelector("#currentBit");
+      const receiveStateEl = document.querySelector("#receiveState");
+      const progressEl = document.querySelector("#progress");
+      const decodedTextEl = document.querySelector("#decodedText");
+      const imageCanvasEl = document.querySelector("#imageCanvas");
+      const bitLogEl = document.querySelector("#bitLog");
+
+      let stream = null;
+      let samplingTimer = null;
+      let monitorTimer = null;
+      let bodyBits = "";
+      let expectedBodyBits = null;
+      let isReceiving = false;
+      let activeThreshold = null;
+      let brightnessSamples = [];
+      let decodedCandidate = null;
+      let lastDecodeAttemptAt = 0;
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+      function getBitMs() {
+        return clamp(Number(bitMsEl.value) || 400, 50, 1000);
+      }
+
+      function getThreshold() {
+        return clamp(Number(thresholdEl.value) || 128, 0, 255);
+      }
+
+      function getExpectedBodyBits() {
+        if (receiveModeEl.value === "image") return 256;
+        return (
+          expectedBodyBits ??
+          clamp(Number(expectedCharsEl.value) || 1, 1, 200) * 8
+        );
+      }
+
+      function getExpectedTextLength() {
+        return clamp(Number(expectedCharsEl.value) || 1, 1, 200);
+      }
+
+      function getBrightnessThresholdFromSamples(samples) {
+        if (samples.length < 8) return null;
+
+        const values = samples.map((sample) => sample.brightness).sort((a, b) => a - b);
+        const low = values[Math.floor(values.length * 0.1)];
+        const high = values[Math.floor(values.length * 0.9)];
+
+        if (high - low < 10) return null;
+
+        return (low + high) / 2;
+      }
+
+      function decodeRepeatedLengthHeader(bits) {
+        let lengthBits = "";
+
+        for (let bitIndex = 0; bitIndex < 8; bitIndex++) {
+          let ones = 0;
+
+          for (let repeat = 0; repeat < TEXT_LENGTH_HEADER_REPEATS; repeat++) {
+            if (bits[repeat * 8 + bitIndex] === "1") ones += 1;
+          }
+
+          lengthBits += ones >= 2 ? "1" : "0";
+        }
+
+        return parseInt(lengthBits, 2);
+      }
+
+      function analyzeRepeatedLengthHeader(bits) {
+        let lengthBits = "";
+        let agreement = 0;
+
+        if (!bits || bits.length < TEXT_LENGTH_HEADER_BITS) {
+          return null;
+        }
+
+        for (let bitIndex = 0; bitIndex < 8; bitIndex++) {
+          let ones = 0;
+
+          for (let repeat = 0; repeat < TEXT_LENGTH_HEADER_REPEATS; repeat++) {
+            if (bits[repeat * 8 + bitIndex] === "1") ones += 1;
+          }
+
+          const decodedBit = ones >= 2 ? "1" : "0";
+          lengthBits += decodedBit;
+
+          for (let repeat = 0; repeat < TEXT_LENGTH_HEADER_REPEATS; repeat++) {
+            if (bits[repeat * 8 + bitIndex] === decodedBit) agreement += 1;
+          }
+        }
+
+        const length = parseInt(lengthBits, 2);
+
+        return {
+          length,
+          lengthBits,
+          agreement,
+          valid: length >= 1 && length <= 200 && agreement >= 20
+        };
+      }
+
+      function setStatus(message, type = "") {
+        statusEl.textContent = message;
+        statusEl.className = `status ${type}`.trim();
+      }
+
+      function setReceiveState(message) {
+        receiveStateEl.textContent = message;
+      }
+
+      function appendBitLog(message) {
+        const time = new Date().toLocaleTimeString();
+        bitLogEl.textContent = `[${time}] ${message}\n${bitLogEl.textContent}`;
+      }
+
+      function readBrightness() {
+        if (!videoEl.videoWidth || !videoEl.videoHeight) return 0;
+
+        const canvas = captureCanvasEl;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+
+        const sampleWidth = Math.floor(canvas.width * 0.55);
+        const sampleHeight = Math.floor(canvas.height * 0.24);
+        const x = Math.floor(canvas.width / 2 - sampleWidth / 2);
+        const y = Math.floor(canvas.height / 2 - sampleHeight / 2);
+        const data = ctx.getImageData(x, y, sampleWidth, sampleHeight).data;
+        const luminances = [];
+
+        for (let i = 0; i < data.length; i += 4) {
+          luminances.push(
+            0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+          );
+        }
+
+        luminances.sort((a, b) => b - a);
+        const sampleCount = Math.max(
+          1,
+          Math.floor(luminances.length * BRIGHT_PIXEL_RATIO)
+        );
+        let sum = 0;
+
+        for (let i = 0; i < sampleCount; i++) {
+          sum += luminances[i];
+        }
+
+        return sum / sampleCount;
+      }
+
+      function updateBrightnessMeter() {
+        const brightness = readBrightness();
+        const bit = brightness >= getThreshold() ? "1" : "0";
+        brightnessFillEl.style.width = `${(brightness / 255) * 100}%`;
+
+        if (!isReceiving) {
+          currentBitEl.textContent = bit;
+        }
+      }
+
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus("このブラウザではカメラを使用できません", "error");
+          return;
+        }
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+
+          videoEl.srcObject = stream;
+          await videoEl.play();
+          receiveButton.disabled = false;
+          setStatus("カメラ起動中", "connected");
+
+          if (monitorTimer) clearInterval(monitorTimer);
+          monitorTimer = setInterval(updateBrightnessMeter, 100);
+        } catch (error) {
+          console.error(error);
+          setStatus(`カメラ起動エラー: ${error.message || error}`, "error");
+        }
+      }
+
+      function resetReceiveBuffers() {
+        bodyBits = "";
+        expectedBodyBits = receiveModeEl.value === "image" ? 256 : null;
+        activeThreshold = null;
+        brightnessSamples = [];
+        decodedCandidate = null;
+        lastDecodeAttemptAt = 0;
+        decodedTextEl.textContent = "";
+        progressEl.textContent = `0/${getExpectedBodyBits()}`;
+        setReceiveState("記録中");
+        drawImageBits("");
+      }
+
+      function startReceiving() {
+        if (!stream || isReceiving) return;
+
+        resetReceiveBuffers();
+        isReceiving = true;
+        receiveButton.disabled = true;
+        stopButton.disabled = false;
+        setStatus("受信中...");
+        appendBitLog(`受信開始: ${getBitMs()}ms/bit`);
+
+        samplingTimer = setInterval(captureBrightnessSample, CAPTURE_INTERVAL_MS);
+      }
+
+      function stopReceiving(message = "停止しました") {
+        if (samplingTimer) {
+          clearInterval(samplingTimer);
+          clearTimeout(samplingTimer);
+          samplingTimer = null;
+        }
+
+        isReceiving = false;
+        receiveButton.disabled = !stream;
+        stopButton.disabled = true;
+        setReceiveState("待機");
+        setStatus(message, stream ? "connected" : "");
+      }
+
+      function captureBrightnessSample() {
+        const now = performance.now();
+        const brightness = readBrightness();
+        const threshold =
+          getBrightnessThresholdFromSamples(brightnessSamples) ?? getThreshold();
+        const bit = brightness >= threshold ? "1" : "0";
+
+        brightnessSamples.push({ time: now, brightness });
+        brightnessFillEl.style.width = `${(brightness / 255) * 100}%`;
+        currentBitEl.textContent = bit;
+
+        const maxSamples = Math.ceil((15000 + getBitMs() * 400) / CAPTURE_INTERVAL_MS);
+        if (brightnessSamples.length > maxSamples) {
+          brightnessSamples = brightnessSamples.slice(-maxSamples);
+        }
+
+        if (now - lastDecodeAttemptAt >= 100) {
+          lastDecodeAttemptAt = now;
+          tryDecodeCapturedSamples();
+        }
+      }
+
+      function updateDecodedOutput() {
+        if (receiveModeEl.value === "image") {
+          decodedTextEl.textContent = bodyBits;
+          drawImageBits(bodyBits);
+          return;
+        }
+
+        decodedTextEl.textContent = decodeAsciiBest(bodyBits).text;
+      }
+
+      function decodeAscii(bits) {
+        const chars = [];
+
+        for (let i = 0; i + 8 <= bits.length; i += 8) {
+          const byte = bits.slice(i, i + 8);
+          chars.push(String.fromCharCode(parseInt(byte, 2)));
+        }
+
+        return chars.join("");
+      }
+
+      function getAsciiScore(text) {
+        let score = 0;
+
+        for (const char of text) {
+          const code = char.charCodeAt(0);
+
+          if (code >= 0x20 && code <= 0x7e) score += 3;
+          if (/[A-Za-z0-9 .,!?_\-]/.test(char)) score += 2;
+          if (code < 0x20 || code > 0x7e) score -= 6;
+        }
+
+        return score;
+      }
+
+      function decodeAsciiBest(bits) {
+        const targetBits = getExpectedBodyBits();
+        let best = {
+          text: decodeAscii(bits.slice(0, targetBits)),
+          offset: 0,
+          score: -Infinity
+        };
+
+        for (let offset = 0; offset < 8; offset++) {
+          const candidateBits = bits.slice(offset, offset + targetBits);
+
+          if (candidateBits.length < 8) continue;
+
+          const text = decodeAscii(candidateBits);
+          const score = getAsciiScore(text);
+
+          if (score > best.score) {
+            best = { text, offset, score };
+          }
+        }
+
+        return best;
+      }
+
+      function getNearestSample(time) {
+        if (brightnessSamples.length === 0) return null;
+
+        let low = 0;
+        let high = brightnessSamples.length - 1;
+
+        while (low < high) {
+          const mid = Math.floor((low + high) / 2);
+
+          if (brightnessSamples[mid].time < time) {
+            low = mid + 1;
+          } else {
+            high = mid;
+          }
+        }
+
+        const next = brightnessSamples[low];
+        const prev = brightnessSamples[Math.max(0, low - 1)];
+
+        if (!prev) return next;
+        if (!next) return prev;
+
+        return Math.abs(prev.time - time) <= Math.abs(next.time - time)
+          ? prev
+          : next;
+      }
+
+      function extractBitsAt(startTime, bitCount, threshold) {
+        let bits = "";
+        const bitMs = getBitMs();
+        const firstTime = brightnessSamples[0]?.time;
+        const lastTime = brightnessSamples[brightnessSamples.length - 1]?.time;
+
+        if (
+          !firstTime ||
+          !lastTime ||
+          startTime < firstTime - CAPTURE_INTERVAL_MS ||
+          startTime + bitCount * bitMs > lastTime + CAPTURE_INTERVAL_MS
+        ) {
+          return null;
+        }
+
+        for (let i = 0; i < bitCount; i++) {
+          const sample = getNearestSample(startTime + (i + 0.5) * bitMs);
+          if (!sample) return null;
+          bits += sample.brightness >= threshold ? "1" : "0";
+        }
+
+        return bits;
+      }
+
+      function extractAvailableBitsAt(startTime, maxBitCount, threshold) {
+        let bits = "";
+        const bitMs = getBitMs();
+        const firstTime = brightnessSamples[0]?.time;
+        const lastTime = brightnessSamples[brightnessSamples.length - 1]?.time;
+
+        if (!firstTime || !lastTime || startTime < firstTime - CAPTURE_INTERVAL_MS) {
+          return bits;
+        }
+
+        for (let i = 0; i < maxBitCount; i++) {
+          const sampleTime = startTime + (i + 0.5) * bitMs;
+
+          if (sampleTime > lastTime + CAPTURE_INTERVAL_MS) break;
+
+          const sample = getNearestSample(sampleTime);
+          if (!sample) break;
+
+          bits += sample.brightness >= threshold ? "1" : "0";
+        }
+
+        return bits;
+      }
+
+      function countMatches(bits, pattern) {
+        let matches = 0;
+
+        for (let i = 0; i < pattern.length; i++) {
+          if (bits[i] === pattern[i]) matches += 1;
+        }
+
+        return matches;
+      }
+
+      function findBestSync(threshold) {
+        if (brightnessSamples.length < 2) return null;
+
+        const bitMs = getBitMs();
+        const stepMs = Math.max(CAPTURE_INTERVAL_MS, Math.floor(bitMs / 8));
+        const firstTime = brightnessSamples[0].time;
+        const lastTime = brightnessSamples[brightnessSamples.length - 1].time;
+        const latestStart = lastTime - SYNC_PATTERN.length * bitMs;
+        let best = null;
+
+        for (let startTime = firstTime; startTime <= latestStart; startTime += stepMs) {
+          const syncBits = extractBitsAt(startTime, SYNC_PATTERN.length, threshold);
+          if (!syncBits) continue;
+
+          const matches = countMatches(syncBits, SYNC_PATTERN);
+
+          if (!best || matches > best.matches) {
+            best = { startTime, syncBits, matches };
+          }
+        }
+
+        return best;
+      }
+
+      function getSamplesBetween(startTime, endTime) {
+        return brightnessSamples.filter(
+          (sample) => sample.time >= startTime && sample.time <= endTime
+        );
+      }
+
+      function getHighRatio(samples, threshold) {
+        if (samples.length === 0) return 0;
+
+        const highCount = samples.filter(
+          (sample) => sample.brightness >= threshold
+        ).length;
+
+        return highCount / samples.length;
+      }
+
+      function isStableRisingEdge(edgeTime, threshold) {
+        const bitMs = getBitMs();
+        const windowMs = clamp(bitMs * 0.35, 80, 400);
+        const before = getSamplesBetween(edgeTime - windowMs, edgeTime - CAPTURE_INTERVAL_MS);
+        const after = getSamplesBetween(edgeTime + CAPTURE_INTERVAL_MS, edgeTime + windowMs);
+
+        if (before.length < 2 || after.length < 2) return false;
+
+        return getHighRatio(before, threshold) <= 0.25 &&
+          getHighRatio(after, threshold) >= 0.75;
+      }
+
+      function estimateEdgeTime(prevSample, nextSample, threshold) {
+        const brightnessRange = nextSample.brightness - prevSample.brightness;
+
+        if (brightnessRange <= 0) return nextSample.time;
+
+        const ratio = clamp(
+          (threshold - prevSample.brightness) / brightnessRange,
+          0,
+          1
+        );
+
+        return prevSample.time + (nextSample.time - prevSample.time) * ratio;
+      }
+
+      function findSyncFromStartEdge(threshold) {
+        if (brightnessSamples.length < 2) return null;
+
+        let best = null;
+
+        for (let i = 1; i < brightnessSamples.length; i++) {
+          const prev = brightnessSamples[i - 1];
+          const next = brightnessSamples[i];
+
+          if (prev.brightness >= threshold || next.brightness < threshold) {
+            continue;
+          }
+
+          const edgeTime = estimateEdgeTime(prev, next, threshold);
+          if (!isStableRisingEdge(edgeTime, threshold)) continue;
+
+          const syncBits = extractBitsAt(edgeTime, SYNC_PATTERN.length, threshold);
+          if (!syncBits) continue;
+
+          const matches = countMatches(syncBits, SYNC_PATTERN);
+          const candidate = { startTime: edgeTime, syncBits, matches, edgeDetected: true };
+
+          if (!best || candidate.matches > best.matches) {
+            best = candidate;
+          }
+
+          if (matches >= MIN_EDGE_SYNC_MATCH_BITS) {
+            return candidate;
+          }
+        }
+
+        return best && best.matches >= MIN_SYNC_MATCH_BITS ? best : null;
+      }
+
+      function findTextPayloadCandidate(payloadStart, threshold) {
+        const bitMs = getBitMs();
+        const offsetRangeBits = SYNC_PATTERN.length;
+        let best = null;
+
+        for (let offsetBits = -offsetRangeBits; offsetBits <= offsetRangeBits; offsetBits++) {
+          const candidatePayloadStart = payloadStart + offsetBits * bitMs;
+          const headerBits = extractBitsAt(
+            candidatePayloadStart,
+            TEXT_LENGTH_HEADER_BITS,
+            threshold
+          );
+          const header = analyzeRepeatedLengthHeader(headerBits);
+
+          if (!header || !header.valid) continue;
+
+          const textBits = header.length * 8;
+          const textStart = candidatePayloadStart + TEXT_LENGTH_HEADER_BITS * bitMs;
+          const capturedTextBits = extractAvailableBitsAt(
+            textStart,
+            textBits + TEXT_ALIGNMENT_SLACK_BITS,
+            threshold
+          );
+          const completeTextBits = capturedTextBits.slice(0, textBits);
+          const ascii =
+            completeTextBits.length >= 8
+              ? decodeAsciiBest(completeTextBits).text
+              : "";
+          const asciiScore = completeTextBits.length >= textBits
+            ? getAsciiScore(ascii)
+            : 0;
+          const offsetPenalty = Math.abs(offsetBits);
+          const score = header.agreement * 10 + asciiScore - offsetPenalty;
+          const candidate = {
+            payloadStart: candidatePayloadStart,
+            offsetBits,
+            header,
+            textBits,
+            textStart,
+            capturedTextBits,
+            score
+          };
+
+          if (!best || candidate.score > best.score) {
+            best = candidate;
+          }
+        }
+
+        return best;
+      }
+
+      function tryDecodeCapturedSamples() {
+        if (!isReceiving || decodedCandidate) return;
+
+        const threshold = getBrightnessThresholdFromSamples(brightnessSamples);
+        if (threshold === null) {
+          setReceiveState("記録中");
+          bitLogEl.textContent = `明暗差を待っています\nサンプル数: ${brightnessSamples.length}`;
+          return;
+        }
+
+        activeThreshold = threshold;
+        const sync = findSyncFromStartEdge(threshold) ?? findBestSync(threshold);
+
+        if (!sync || sync.matches < MIN_SYNC_MATCH_BITS) {
+          setReceiveState("開始合図待ち");
+          bitLogEl.textContent =
+            `開始合図待ち\n一致: ${sync ? sync.matches : 0}/${SYNC_PATTERN.length}`;
+          return;
+        }
+
+        const bitMs = getBitMs();
+        const payloadStart = sync.startTime + SYNC_PATTERN.length * bitMs;
+
+        if (receiveModeEl.value === "image") {
+          const imageBitsValue = extractBitsAt(payloadStart, 256, threshold);
+          if (!imageBitsValue) {
+            setReceiveState("画像受信中");
+            progressEl.textContent = `0/256`;
+            bitLogEl.textContent = `同期一致: ${sync.matches}/${SYNC_PATTERN.length}\n画像データ待ち`;
+            return;
+          }
+
+          bodyBits = imageBitsValue;
+          decodedCandidate = { text: bodyBits, sync };
+          progressEl.textContent = "256/256";
+          bitLogEl.textContent = bodyBits;
+          updateDecodedOutput();
+          appendBitLog(`受信完了: 同期一致 ${sync.matches}/${SYNC_PATTERN.length}`);
+          stopReceiving("受信完了");
+          return;
+        }
+
+        const receivedLength = getExpectedTextLength();
+        const textBits = receivedLength * 8;
+        const textStart = payloadStart + TEXT_LENGTH_HEADER_BITS * bitMs;
+        const capturedTextBits = extractAvailableBitsAt(
+          textStart,
+          textBits + TEXT_ALIGNMENT_SLACK_BITS,
+          threshold
+        );
+
+        expectedBodyBits = textBits;
+        setReceiveState("本文受信中");
+
+        if (capturedTextBits.length < textBits) {
+          progressEl.textContent = `${capturedTextBits.length}/${textBits}`;
+          bitLogEl.textContent =
+            `同期一致: ${sync.matches}/${SYNC_PATTERN.length}\n` +
+            `指定文字数: ${receivedLength} / 長さヘッダー24bitは読み飛ばし\n` +
+            `本文受信中\n${capturedTextBits}`;
+          return;
+        }
+
+        bodyBits = capturedTextBits;
+        const decoded = decodeAsciiBest(bodyBits);
+        decodedCandidate = { text: decoded.text, sync, offset: decoded.offset };
+        progressEl.textContent = `${textBits}/${textBits}`;
+        bitLogEl.textContent = bodyBits;
+        decodedTextEl.textContent = decoded.text;
+        appendBitLog(
+          `受信完了: 指定${receivedLength}文字 / 同期一致 ${sync.matches}/${SYNC_PATTERN.length} / 補正 ${decoded.offset}bit`
+        );
+        stopReceiving("受信完了");
+      }
+
+      function drawImageBits(bits) {
+        const ctx = imageCanvasEl.getContext("2d");
+        const imageData = ctx.createImageData(16, 16);
+
+        for (let pixel = 0; pixel < 256; pixel++) {
+          const bit = bits[pixel] || "0";
+          const color = bit === "1" ? 255 : 0;
+          const offset = pixel * 4;
+
+          imageData.data[offset] = color;
+          imageData.data[offset + 1] = color;
+          imageData.data[offset + 2] = color;
+          imageData.data[offset + 3] = 255;
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+      }
+
+      function clearOutput() {
+        bodyBits = "";
+        expectedBodyBits = receiveModeEl.value === "image" ? 256 : null;
+        activeThreshold = null;
+        brightnessSamples = [];
+        decodedCandidate = null;
+        lastDecodeAttemptAt = 0;
+        bitLogEl.textContent = "";
+        decodedTextEl.textContent = "";
+        progressEl.textContent = `0/${getExpectedBodyBits()}`;
+        currentBitEl.textContent = "-";
+        setReceiveState("待機");
+        drawImageBits("");
+      }
+
+      function updateReceiveModeFields() {
+        expectedCharsEl.disabled = receiveModeEl.value === "image";
+      }
+
+      bitMsEl.addEventListener("input", function () {
+        bitMsValueEl.textContent = getBitMs();
+      });
+
+      thresholdEl.addEventListener("input", function () {
+        thresholdValueEl.textContent = getThreshold();
+      });
+
+      receiveModeEl.addEventListener("change", function () {
+        updateReceiveModeFields();
+        clearOutput();
+      });
+
+      expectedCharsEl.addEventListener("input", function () {
+        progressEl.textContent = `${bodyBits.length}/${getExpectedBodyBits()}`;
+      });
+
+      cameraButton.addEventListener("click", startCamera);
+      receiveButton.addEventListener("click", startReceiving);
+      stopButton.addEventListener("click", function () {
+        stopReceiving();
+      });
+      clearButton.addEventListener("click", clearOutput);
+
+      bitMsValueEl.textContent = getBitMs();
+      thresholdValueEl.textContent = getThreshold();
+      updateReceiveModeFields();
+      progressEl.textContent = `0/${getExpectedBodyBits()}`;
+      drawImageBits("");
+    </script>
+  </body>
+</html>
